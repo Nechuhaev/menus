@@ -86,10 +86,14 @@
                             <span class="muted">@CityName(v.CityId)</span>
                         </form>
                         @* кандидат із відхиленого посилання на QR-меню («Звіти» -> «Посилання на меню»), а не з запитів конкурентів *@
-                        @{ var fromMenu = (v.OsmKey ?? "").StartsWith("menu:"); }
+                        @{ var fromMenu = (v.OsmKey ?? "").StartsWith("menu:"); var fromGlovo = (v.OsmKey ?? "").StartsWith("glovo:"); }
                         @if (fromMenu)
                         {
                             <div><span class="muted">з QR-меню · @v.Keyword</span></div>
+                        }
+                        else if (fromGlovo)
+                        {
+                            <div><span class="muted">з Glovo (у нас немає)</span></div>
                         }
                         else
                         {
@@ -98,7 +102,7 @@
                         <div>@(string.IsNullOrWhiteSpace(v.Address) ? "адреса невідома" : v.Address)
                             @if (!string.IsNullOrEmpty(v.Lat))
                             {
-                                <a class="muted" href="@(fromMenu ? $"https://www.openstreetmap.org/?mlat={v.Lat}&mlon={v.Lon}#map=18/{v.Lat}/{v.Lon}" : "https://www.openstreetmap.org/" + v.OsmKey)" target="_blank" rel="noopener">OSM ↗</a>
+                                <a class="muted" href="@(fromMenu || fromGlovo ? $"https://www.openstreetmap.org/?mlat={v.Lat}&mlon={v.Lon}#map=18/{v.Lat}/{v.Lon}" : "https://www.openstreetmap.org/" + v.OsmKey)" target="_blank" rel="noopener">OSM ↗</a>
                             }
                         </div>
                         @if (!string.IsNullOrWhiteSpace(v.Website))
@@ -111,7 +115,7 @@
                         }
                         @if (Uri.TryCreate(v.SourceUrl ?? "", UriKind.Absolute, out var sourceUri))
                         {
-                            <div class="muted">@(fromMenu ? "меню:" : "у конкурента:") <a href="@v.SourceUrl" target="_blank" rel="noopener nofollow">@sourceUri.Host ↗</a></div>
+                            <div class="muted">@(fromMenu ? "меню:" : fromGlovo ? "Glovo:" : "у конкурента:") <a href="@v.SourceUrl" target="_blank" rel="noopener nofollow">@sourceUri.Host ↗</a></div>
                         }
                         @if (!string.IsNullOrWhiteSpace(v.Note))
                         {

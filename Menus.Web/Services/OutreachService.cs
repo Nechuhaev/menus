@@ -164,6 +164,8 @@ namespace Menus.Web.Services
         public int RecheckClicks { get; set; }
         public int RecheckImpressions { get; set; }
         public bool ReopenCandidate => SiteStatus == 3 && RecheckStatus == "ok";
+        // сторінка закладу (чи мережі в місті) в Glovo - glovo_stores.py
+        public string GlovoUrl { get; set; }
         public List<OutreachContact> Contacts { get; set; } = new List<OutreachContact>();
         public List<OutreachLogRow> Log { get; set; } = new List<OutreachLogRow>();
         public IEnumerable<string> Values(string kind) => Contacts.Where(x => x.Kind == kind).Select(x => x.Value);
@@ -247,6 +249,13 @@ namespace Menus.Web.Services
                 Clicks INT NOT NULL DEFAULT 0,
                 Impressions INT NOT NULL DEFAULT 0,
                 CheckedAt DATETIME NOT NULL
+            ) DEFAULT CHARSET=utf8mb4;
+            -- заклад є в Glovo (content-bot/glovo_stores.py): посилання на його сторінку в Glovo
+            CREATE TABLE IF NOT EXISTS GlovoMatches (
+                RestaurantId VARCHAR(255) NOT NULL PRIMARY KEY,
+                Url VARCHAR(500) NOT NULL,
+                Name VARCHAR(255) NULL,
+                SeenAt DATETIME NOT NULL
             ) DEFAULT CHARSET=utf8mb4;
             -- одноразові дії (шаблони за замовчуванням), щоб видалене адміном не поверталось
             CREATE TABLE IF NOT EXISTS OutreachSeeds (
@@ -450,8 +459,10 @@ https://tipmymenu.com
                        (SELECT COUNT(*) FROM RestaurantRoles rr WHERE rr.RestaurantId = r.Id) AS Owners,
                        (SELECT MAX(v.LastSeenAt) FROM RestaurantRoles rr JOIN UserVisits v ON v.UserId = rr.UserId WHERE rr.RestaurantId = r.Id) AS OwnerLastSeen,
                        a.Status AS AliveStatus, a.Reason AS AliveReason, IFNULL(a.Manual, 0) AS AliveManual, a.CheckedAt AS AliveCheckedAt,
-                       cr.Status AS RecheckStatus, cr.Reason AS RecheckReason, IFNULL(cr.Clicks, 0) AS RecheckClicks, IFNULL(cr.Impressions, 0) AS RecheckImpressions
+                       cr.Status AS RecheckStatus, cr.Reason AS RecheckReason, IFNULL(cr.Clicks, 0) AS RecheckClicks, IFNULL(cr.Impressions, 0) AS RecheckImpressions,
+                       gm.Url AS GlovoUrl
                 FROM Restaurants r LEFT JOIN RestaurantSeo rs ON rs.ItemId = r.Id
+                LEFT JOIN GlovoMatches gm ON gm.RestaurantId = r.Id
                 LEFT JOIN RestaurantAliveCheck a ON a.RestaurantId = r.Id
                 LEFT JOIN ClosedRecheck cr ON cr.RestaurantId = r.Id AND r.Status = 3
                 LEFT JOIN RestaurantSyncLog sl ON sl.RestaurantId = r.Id
@@ -476,8 +487,10 @@ https://tipmymenu.com
                        (SELECT COUNT(*) FROM RestaurantRoles rr WHERE rr.RestaurantId = r.Id) AS Owners,
                        (SELECT MAX(v.LastSeenAt) FROM RestaurantRoles rr JOIN UserVisits v ON v.UserId = rr.UserId WHERE rr.RestaurantId = r.Id) AS OwnerLastSeen,
                        a.Status AS AliveStatus, a.Reason AS AliveReason, IFNULL(a.Manual, 0) AS AliveManual, a.CheckedAt AS AliveCheckedAt,
-                       cr.Status AS RecheckStatus, cr.Reason AS RecheckReason, IFNULL(cr.Clicks, 0) AS RecheckClicks, IFNULL(cr.Impressions, 0) AS RecheckImpressions
+                       cr.Status AS RecheckStatus, cr.Reason AS RecheckReason, IFNULL(cr.Clicks, 0) AS RecheckClicks, IFNULL(cr.Impressions, 0) AS RecheckImpressions,
+                       gm.Url AS GlovoUrl
                 FROM Restaurants r LEFT JOIN RestaurantSeo rs ON rs.ItemId = r.Id
+                LEFT JOIN GlovoMatches gm ON gm.RestaurantId = r.Id
                 LEFT JOIN RestaurantAliveCheck a ON a.RestaurantId = r.Id
                 LEFT JOIN ClosedRecheck cr ON cr.RestaurantId = r.Id AND r.Status = 3
                 LEFT JOIN RestaurantSyncLog sl ON sl.RestaurantId = r.Id

@@ -50,6 +50,10 @@
             }
 
             <h2>@Model.Name @if (Model.Closed) { <span class="closed-badge">ЗАКРИТО</span> }</h2>
+            @if (Model.GlovoUrl != null)
+            {
+                <p><a href="@Model.GlovoUrl" target="_blank" rel="noopener nofollow" style="display:inline-block;padding:2px 8px;border-radius:4px;background:#ffc244;color:#1d1d1d;text-decoration:none;">є в Glovo ↗</a></p>
+            }
             <p class="muted">Вхід власника: @Model.OwnerLastSeenText</p>
             @{
                 var catalogAll = await CatalogSvc.GetAll();
