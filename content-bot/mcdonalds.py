@@ -62,6 +62,8 @@ CITIES = {
     "dnipro": ({"дніпро", "днепр", "dnipro"}, (48.46, 35.03), 13000),
 }
 SAME_PLACE_METERS = 150
+SAME_STORE_METERS = 80   # точки OSM ближче - один ресторан
+NOT_STREET = re.compile(r"\bmc|макдон|драйв|\bdrive\b", re.I)  # не «Макаренка»
 
 TABLE_SQL = """CREATE TABLE IF NOT EXISTS McdStores (
     StoreId VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -113,17 +115,28 @@ def stores():
         query = "[out:json][timeout:90];(" + "".join(f"nwr{f}({bbox});" for f in filters) + ");out center tags;"
         elements = overpass(query, slug).get("elements") or []
         print(f"    {slug}: точок в OSM {len(elements)}", flush=True)
+        # спершу точки з повною адресою: з дублів (точка й контур будівлі того самого ресторану) лишається найкраща
+        elements.sort(key=lambda el: (not (el.get("tags") or {}).get("addr:housenumber"),
+                                      not (el.get("tags") or {}).get("addr:street")))
+        kept = []  # координати вже взятих у цьому місті
         for el in elements:
             tags = el.get("tags") or {}
+            if any(k.startswith(("disused:", "was:", "abandoned:")) for k in tags) or tags.get("end_date") \
+                    or (tags.get("opening_hours") or "").strip().lower() in ("closed", "off"):
+                continue  # позначено в OSM як закритий
             city = (tags.get("addr:city") or "").strip().lower()
             if city and city not in names:
                 continue  # передмістя (Бровари, Вишневе) - не наше місто
-            street = (tags.get("addr:street:uk") or tags.get("addr:street") or "").strip()
-            house = (tags.get("addr:housenumber") or "").strip()
             point = el if "lat" in el else (el.get("center") or {})
             key = f"{el.get('type')}/{el.get('id')}"
             if key in found or point.get("lat") is None:
                 continue
+            if any(meters(point["lat"], point["lon"], a, b) <= SAME_STORE_METERS for a, b in kept):
+                continue  # той самий ресторан (точка + будівля, McCafe поруч)
+            street = (tags.get("addr:street:uk") or tags.get("addr:street") or "").strip()
+            if NOT_STREET.search(street):
+                street = ""  # «McДрайв» у полі вулиці - не вулиця
+            house = (tags.get("addr:housenumber") or "").strip()
             if not street:
                 # адреса за координатами; місто звідти ж - передмістя відсіюються
                 print(f"    адреса за координатами {point['lat']:.5f},{point['lon']:.5f}...", flush=True)
@@ -131,9 +144,11 @@ def stores():
                 if rev_city and rev_city not in names:
                     continue
                 street, house = (street or "").strip(), (house or "").strip()
-                if not street:
+                if not street or NOT_STREET.search(street):
                     no_street += 1
                     continue
+            house = re.split(r"[;,]", house)[0].strip()  # «9-Б;09» -> «9-Б»
+            kept.append((point["lat"], point["lon"]))
             found[key] = {"id": key, "city": slug, "address": f"{street}, {house}" if house else street,
                           "phone": (tags.get("phone") or tags.get("contact:phone") or "").strip(),
                           "lat": point.get("lat"), "lon": point.get("lon"),
