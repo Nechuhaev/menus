@@ -45,7 +45,7 @@ NOT_VENUE = re.compile(r"glovo|аптек|apteka|супермаркет|марк
                        re.I)
 CARD = re.compile(r"\[!\[([^\]]+)\]\([^)]*\)(?:(?!\]\(https://glovoapp\.com).)*?\]\((https://glovoapp\.com/uk/ua/[^/]+/stores/[^)\s?#]+)\)",
                   re.S)
-PAUSE = 4  # секунд між запитами до Firecrawl
+PAUSE = 7  # секунд між запитами до Firecrawl (менше - 429 «забагато запитів»)
 INFO_BUTTON = 'button[aria-label="Інформація про заклад"]'
 DAYS = {"понеділок": "Mo", "вівторок": "Tu", "середа": "We", "четвер": "Th", "пʼятниця": "Fr", "п'ятниця": "Fr", "пятниця": "Fr",
         "субота": "Sa", "неділя": "Su"}
@@ -87,12 +87,13 @@ def city_stores(glovo_city):
     if not first:
         return {}
     types = sorted(set(re.findall(rf"{re.escape(BASE)}/{re.escape(glovo_city)}/{FOOD_PAGE}\?type=[\w-]+", first)))
-    stores = {}
+    stores, loaded = {}, 0
     for page in [first] + [firecrawl(t) for t in types]:
+        loaded += bool(page)
         for name, url in CARD.findall(page):
             if f"/{glovo_city}/stores/" in url:
                 stores.setdefault(url, name.strip())
-    print(f"  {glovo_city}: типів {len(types)}, закладів {len(stores)}", flush=True)
+    print(f"  {glovo_city}: сторінок завантажено {loaded} з {len(types) + 1}, закладів {len(stores)}", flush=True)
     return stores
 
 
@@ -166,8 +167,11 @@ def main():
     ours = defaultdict(list)
     for r in cur.fetchall():
         ours[r["City"]].append(r)
-    cur.execute("SELECT OsmKey FROM NewVenueCandidates WHERE OsmKey LIKE 'glovo:%'")
-    known = {r["OsmKey"] for r in cur.fetchall()}
+    cur.execute("SELECT OsmKey, Name, CONCAT(CityId, '') AS CityId FROM NewVenueCandidates WHERE OsmKey LIKE 'glovo:%'")
+    rows = cur.fetchall()
+    known = {r["OsmKey"] for r in rows}
+    # одна назва в місті - один кандидат (мережа в Glovo буває кількома сторінками: CACAO ×3)
+    named = {(latin(r["Name"]), r["CityId"]) for r in rows}
 
     now = datetime.now()
     write = db.cursor()
@@ -191,9 +195,10 @@ def main():
                 matches += [(r["Id"], url, name[:255]) for r in hit]
                 continue
             key = "glovo:" + url.rsplit("/stores/", 1)[1][:58]
-            if key in known:
-                continue
             cand = ukrainian(name)[:255]
+            if key in known or (latin(cand), city_id) in named:
+                continue
+            named.add((latin(cand), city_id))
             address = lat = lon = hours = None
             hits = [r for r in osm_search(cand, city_name)
                     if (r.get("type") in FOOD_TYPES or r.get("category") == "amenity")
