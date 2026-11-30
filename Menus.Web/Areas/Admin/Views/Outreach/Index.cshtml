@@ -15,11 +15,12 @@
     var cityNames = cities.ToDictionary(x => x.Id, x => x.Name.Get("uk"));
     var filters = new[] { ("contacts", "З контактами"), ("new", "Ще не писали"), ("sent", "Уже писали"),
                           ("qr", "Меню оновлено з ChoiceQR/Expirenza"), ("noqr", "З контактами, меню не з QR"),
-                          ("doubt", "Перевірка: сумнівні"), ("closed", "ЗАКРИТО"), ("reopen", "Закриті, але сайт працює"), ("qrsuspended", "QR-меню призупинено"),
+                          ("doubt", "Перевірка: сумнівні"), ("closed", "ЗАКРИТО"), ("reopen", "Закриті, але сайт працює"), ("glovo", "Є в Glovo"), ("qrsuspended", "QR-меню призупинено"),
                           ("owners", "З власником"), ("telegram", "Підключили Telegram"), ("qrscans", "Скани QR за 28 днів"), ("all", "Усі ресторани") };
 }
 
 <style>
+    .glovo-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: #ffc244; color: #1d1d1d; font-size: 11px; text-decoration: none; white-space: nowrap; }
     .outreach .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0; }
     .outreach table td { vertical-align: top; overflow-wrap: anywhere; }
     .outreach .muted { color: #777; font-size: 12px; }
@@ -111,7 +112,12 @@
                         @foreach (var r in Model)
                         {
                             <tr class="@(r.Closed ? "row-closed" : "")">
-                                <td><a asp-action="Restaurant" asp-route-id="@r.Id">@r.Name</a></td>
+                                <td><a asp-action="Restaurant" asp-route-id="@r.Id">@r.Name</a>
+                                    @if (r.GlovoUrl != null)
+                                    {
+                                        <a class="glovo-badge" href="@r.GlovoUrl" target="_blank" rel="noopener nofollow" title="Заклад є в Glovo">Glovo ↗</a>
+                                    }
+                                </td>
                                 <td>
                                     @if (r.Closed)
                                     {
