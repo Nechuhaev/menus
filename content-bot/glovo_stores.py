@@ -45,6 +45,7 @@ NOT_VENUE = re.compile(r"glovo|аптек|apteka|супермаркет|марк
                        re.I)
 CARD = re.compile(r"\[!\[([^\]]+)\]\([^)]*\)(?:(?!\]\(https://glovoapp\.com).)*?\]\((https://glovoapp\.com/uk/ua/[^/]+/stores/[^)\s?#]+)\)",
                   re.S)
+PAUSE = 4  # секунд між запитами до Firecrawl
 INFO_BUTTON = 'button[aria-label="Інформація про заклад"]'
 DAYS = {"понеділок": "Mo", "вівторок": "Tu", "середа": "We", "четвер": "Th", "пʼятниця": "Fr", "п'ятниця": "Fr", "пятниця": "Fr",
         "субота": "Sa", "неділя": "Su"}
@@ -57,7 +58,8 @@ def firecrawl(url, actions=None, retries=3):
     body = {"url": url, "formats": ["markdown"], "onlyMainContent": False, "proxy": "basic"}
     if actions:
         body["actions"] = actions
-    for attempt in range(retries):
+    for attempt in range(retries + 2):
+        time.sleep(PAUSE)  # ліміт запитів Firecrawl на хвилину
         try:
             r = requests.post("https://api.firecrawl.dev/v2/scrape", timeout=180, headers={"Authorization": f"Bearer {key}"},
                               json=body)
@@ -66,6 +68,13 @@ def firecrawl(url, actions=None, retries=3):
             if r.status_code == 200:
                 return (r.json().get("data") or {}).get("markdown") or ""
             print(f"    ! {url}: {r.status_code}", flush=True)
+            if r.status_code == 429:  # забагато запитів - чекаємо, скільки просить Firecrawl, чи хвилину
+                try:
+                    wait = int(r.headers.get("Retry-After") or 60)
+                except ValueError:
+                    wait = 60
+                time.sleep(min(max(wait, 20), 120))
+                continue
         except requests.RequestException as e:
             print(f"    ! {url}: {type(e).__name__}", flush=True)
         time.sleep(5 * (attempt + 1))
@@ -170,7 +179,8 @@ def main():
         stores = {}
         for gc in glovo_cities:
             stores.update(city_stores(gc))
-        stores = {u: n for u, n in stores.items() if not NOT_VENUE.search(n + " " + u)}
+        # фільтр - за назвою й адресою сторінки закладу (не за доменом glovoapp.com)
+        stores = {u: n for u, n in stores.items() if not NOT_VENUE.search(n + " " + u.rsplit("/stores/", 1)[-1])}
         total["stores"] += len(stores)
         matches = []
         for url, name in sorted(stores.items(), key=lambda x: x[1].lower()):
