@@ -157,10 +157,52 @@ def stores():
     return found, no_street
 
 
+def fill_photos(dry_run):
+    """Фото страв McDonald's: кожне - один раз у Spaces, потім усім закладам мережі, де в страви фото ще немає.
+    (Підтверджені у «Звітах» страви створюються без фото; синхронізація дотягувала б їх по одному закладу на ніч.)"""
+    from menu_platforms import platform_menu
+    from sync_restaurants import get_localizable_value, upload_photo_to_spaces
+    images = {d["name"]: d["image_url"] for d in platform_menu(MENU_LINK) or [] if d.get("image_url")}
+    db = get_db()
+    cur = db.cursor(dictionary=True)
+    cur.execute("""SELECT d.Id, d.Name FROM Dishes d JOIN RestaurantMenuLinks ml ON ml.RestaurantId = d.RestaurantId
+                   WHERE ml.Url = %s AND d.Status = 0 AND (d.PhotoLink IS NULL OR d.PhotoLink = '' OR d.PhotoLink = '[]')""",
+                (MENU_LINK,))
+    by_name = {}
+    for d in cur.fetchall():
+        by_name.setdefault(get_localizable_value(d["Name"], "uk") or d["Name"], []).append(d["Id"])
+    todo = {n: ids for n, ids in by_name.items() if n in images}
+    print(f"страв McDonald's без фото: {sum(len(v) for v in by_name.values())} ({len(by_name)} назв); фото є для {len(todo)} назв")
+    if dry_run:
+        print("нічого не записано (--dry-run)")
+        db.close()
+        return
+    write, done, failed = db.cursor(), 0, 0
+    for name, ids in todo.items():
+        try:
+            r = requests.get(images[name], timeout=30, headers={"User-Agent": NOMINATIM_USER_AGENT})
+            r.raise_for_status()
+            link = json.dumps([upload_photo_to_spaces(r.content)])
+        except Exception as e:
+            failed += 1
+            print(f"  ! {name}: {e}")
+            continue
+        write.executemany("UPDATE Dishes SET PhotoLink = %s WHERE Id = %s", [(link, i) for i in ids])
+        db.commit()
+        done += len(ids)
+        print(f"  + {name}: {len(ids)} закладів", flush=True)
+    db.close()
+    print(f"\nфото поставлено: {done} страв; не завантажилось: {failed} назв. Сторінки оновляться з кешу Cloudflare за 30 хв.")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--photos", action="store_true", help="фото страв усім McDonald's (кожне фото - один раз)")
     args = parser.parse_args()
+    if args.photos:
+        fill_photos(args.dry_run)
+        return
 
     found, no_street = stores()
     db = get_db()
