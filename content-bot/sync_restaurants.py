@@ -698,7 +698,15 @@ def page_text(raw_html):
     return re.sub(r"\s*\n\s*", "\n", text).strip()
 
 
+# сайти, що закривають автоматичні запити (403): не запитуємо щоночі - меню беремо з іншого джерела
+NO_FETCH_SITES = re.compile(r"(^|\.)mcdonalds\.com$", re.I)
+
+
 def fetch_website_html(url, max_chars=12000):
+    if NO_FETCH_SITES.search(urlparse(url or "").hostname or ""):
+        fetch_website_html.last_menu_url = None
+        fetch_website_html.last_raw = None
+        return None, None, None
     try:
         resp = requests.get(
             url, timeout=15, headers={"User-Agent": "Mozilla/5.0 (compatible; TipMyMenuBot/1.0)"}
