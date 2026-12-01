@@ -45,7 +45,17 @@ namespace Menus.Web.Helpers
                 var days = JArray.Parse(hours).Select(d => d.Value<bool?>("active") == true
                     ? $"{d.Value<string>("from")}-{d.Value<string>("to")}" : "вих.").ToList();
                 if (days.Count == 7 && days.Distinct().Count() == 1) return $"Пн-Нд {days[0]}";
-                return string.Join(", ", days.Select((d, i) => $"{ShortDays[i]} {d}"));
+                if (days.Count != 7) return string.Join(", ", days);
+                // однакові дні поспіль - разом: «Пн-Пт 08:00-20:00, Сб-Нд 09:00-20:00»
+                var parts = new List<string>();
+                for (var i = 0; i < 7;)
+                {
+                    var j = i;
+                    while (j + 1 < 7 && days[j + 1] == days[i]) j++;
+                    parts.Add($"{ShortDays[i]}{(j > i ? "-" + ShortDays[j] : "")} {days[i]}");
+                    i = j + 1;
+                }
+                return string.Join(", ", parts);
             }
             catch (Exception)
             {
