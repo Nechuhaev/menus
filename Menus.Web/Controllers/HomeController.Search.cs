@@ -242,7 +242,8 @@ namespace Menus.Web.Controllers
 
         public async Task<IActionResult> GetCities(string culture)
         {
-            var cities = await _core.Restaurants.GetCities();
+            var activeCityIds = await PopularRestaurants.GetActiveCityIds();
+            var cities = (await _core.Restaurants.GetCities()).Where(x => activeCityIds.Contains(x.Id));
 
             return Ok(cities.OrderBy(x => x.Name.Get(culture)).Select(x => new { name = $"{x.Name.Get(culture)}", id = x.Id, terms = "" }).ToList());
         }

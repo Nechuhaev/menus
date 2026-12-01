@@ -57,5 +57,21 @@ namespace Menus.Web.Services
             }
             return _byCity.TryGetValue(cityId, out var ids) ? ids : new List<string>();
         }
+
+        // міста, де є хоч один активний заклад: нове місто (content-bot new_venues.py створює його разом із закладом-кандидатом)
+        // не з'являється у виборі міста, доки заклад не підтверджено. Кеш на 10 хвилин
+        private static HashSet<string> _activeCities;
+        private static DateTime _activeCitiesAt;
+
+        public async Task<HashSet<string>> GetActiveCityIds()
+        {
+            if (_activeCities == null || DateTime.UtcNow - _activeCitiesAt > TimeSpan.FromMinutes(10))
+            {
+                _activeCities = new HashSet<string>(await _connection.QueryAsync<string>(
+                    "SELECT DISTINCT CONCAT(City, '') FROM Restaurants WHERE Status = 0 AND City IS NOT NULL"), StringComparer.OrdinalIgnoreCase);
+                _activeCitiesAt = DateTime.UtcNow;
+            }
+            return _activeCities;
+        }
     }
 }
