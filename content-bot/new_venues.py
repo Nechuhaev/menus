@@ -383,18 +383,31 @@ def menu_page_name(title, url):
 
 
 def qr_place(url):
-    """Адреса, координати, телефон, години (JSON perDay) і сайт зі сторінки QR-меню (sync_platform_contacts)."""
+    """Адреса, координати, місто, телефон, години (JSON perDay) і сайт зі сторінки QR-меню (sync_platform_contacts).
+    Є координати - українська адреса й місто за ними (OSM): адреса в QR-меню буває англійською, а місто - будь-яке."""
     from sync_platform_contacts import platform_contacts
+    from mcdonalds import reverse_address
     try:
         c = platform_contacts(url) or {}
     except Exception as e:  # сервіс не відповів - без контактів
         print(f"  ! контакти {url}: {e}")
         return {}
     point = c.get("point") or (None, None)
-    return {"address": c.get("address"), "lat": str(point[0])[:32] if point[0] else None,
+    address, city = c.get("address"), None
+    if point[0]:
+        street, house, city = reverse_address(point[0], point[1])
+        if street:
+            address = f"{street}, {house}" if house else street
+    return {"address": (address or "")[:500] or None, "city": city, "lat": str(point[0])[:32] if point[0] else None,
             "lon": str(point[1])[:32] if point[1] else None, "phone": (c.get("phone") or "")[:100] or None,
             "hours": json.dumps({"perDay": True, "data": c["hours"]}, ensure_ascii=False) if c.get("hours") else None,
             "website": (c.get("website") or "")[:500] or None}
+
+
+def our_city(city, city_ids):
+    """Id нашого міста за назвою з OSM («Київ», «Kyiv», «Киев»); None - не наше місто."""
+    key = latin(city or "")
+    return next((cid for cid, names in city_ids.items() if key and key in names), None)
 
 
 def from_menu_links(db, args):
@@ -413,7 +426,9 @@ def from_menu_links(db, args):
     cur.execute("SELECT OsmKey FROM NewVenueCandidates WHERE OsmKey LIKE 'menu:%'")
     known = {r["OsmKey"] for r in cur.fetchall()}
     cur.execute("SELECT Id, Name FROM Cities")
-    city_name = {c["Id"]: get_localizable_value(c["Name"], "uk") for c in cur.fetchall()}
+    cities_rows = cur.fetchall()
+    city_name = {c["Id"]: get_localizable_value(c["Name"], "uk") for c in cities_rows}
+    city_ids = {c["Id"]: {latin(get_localizable_value(c["Name"], l)) for l in ("uk", "ru", "en")} - {""} for c in cities_rows}
     # наші заклади: схожа назва - підказка адміну (інша філія мережі чи той самий заклад)
     cur.execute("SELECT r.Name, CONCAT(r.City, '') AS City FROM Restaurants r WHERE r.Status IN (0, 3)")
     ours = defaultdict(list)
@@ -440,6 +455,12 @@ def from_menu_links(db, args):
         address = lat = lon = website = phone = hours = cuisine = None
         # адреса, координати, телефон і години - спершу з самого QR-меню (його веде заклад), решту доповнює OSM
         qr = qr_place(p["Url"])
+        if qr.get("city"):
+            cid = our_city(qr["city"], city_ids)
+            if not cid:
+                print(f"  - {name}: інше місто ({qr['city']}) - пропуск")
+                continue
+            p["CityId"] = cid  # місто з QR-меню, а не того закладу, для якого шукали посилання
         if qr.get("address"):
             address, lat, lon, phone, hours, website = (qr["address"], qr["lat"], qr["lon"], qr["phone"], qr["hours"], qr["website"])
         hits = [] if address and lat else [r for r in osm_search(name, city_name.get(p["CityId"]) or "")
@@ -466,11 +487,24 @@ def from_menu_links(db, args):
                            cuisine, p["Url"][:500], now, now))
             db.commit()
     # кандидати, додані раніше без адреси - адреса з QR-меню
-    cur.execute("""SELECT Id, Name, SourceUrl FROM NewVenueCandidates
-                   WHERE OsmKey LIKE 'menu:%%' AND Status IN ('new', 'approved', 'suspect') AND (Address IS NULL OR Address = '')""")
-    filled = 0
+    cur.execute("""SELECT Id, Name, SourceUrl, CONCAT(CityId, '') AS CityId FROM NewVenueCandidates
+                   WHERE OsmKey LIKE 'menu:%%' AND Status IN ('new', 'approved', 'suspect')
+                     AND (Address IS NULL OR Address = '' OR Lat IS NULL OR Lat = '')""")
+    filled = other = 0
     for c in cur.fetchall():
         qr = qr_place(c["SourceUrl"])
+        if qr.get("city"):
+            cid = our_city(qr["city"], city_ids)
+            if not cid:
+                other += 1
+                print(f"  - {c['Name']}: інше місто ({qr['city']}) - «Не додавати»")
+                if not args.dry_run:
+                    write.execute("""UPDATE NewVenueCandidates SET Status = 'rejected', Note = %s, UpdatedAt = UTC_TIMESTAMP()
+                                     WHERE Id = %s AND Status = 'new'""", (f"інше місто: {qr['city']}"[:255], c["Id"]))
+                    db.commit()
+                continue
+            if cid != c["CityId"] and not args.dry_run:
+                write.execute("UPDATE NewVenueCandidates SET CityId = %s WHERE Id = %s", (cid, c["Id"]))
         if not qr.get("address"):
             continue
         filled += 1
@@ -481,7 +515,8 @@ def from_menu_links(db, args):
                                     UpdatedAt = UTC_TIMESTAMP() WHERE Id = %s""",
                           (qr["address"], qr["lat"], qr["lon"], qr["phone"], qr["hours"], qr["website"], c["Id"]))
             db.commit()
-    print(f"\nкандидатів: {added}; меню не відкривається або без страв: {dead}; адресу з QR-меню отримали раніше додані: {filled}"
+    print(f"\nкандидатів: {added}; меню не відкривається або без страв: {dead}; адресу з QR-меню отримали раніше додані: {filled}; "
+          f"з іншого міста («Не додавати»): {other}"
           + (" (dry-run: нічого не записано)" if args.dry_run else ". Перевірка: «Ресторани» -> «Нові заклади»"))
 
 
