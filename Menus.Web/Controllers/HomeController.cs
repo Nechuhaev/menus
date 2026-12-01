@@ -147,7 +147,8 @@ namespace Menus.Web.Controllers
                 .OrderByDescending(x => x.Timestamp)
                 .Take(4)
                 .ToList();
-            ViewData["cities"] = JsonConvert.SerializeObject(cities.Select(x => new { name = x.Name.Get(culture), id = x.Id, terms = "" }).OrderBy(x => x.name));
+            var activeCityIds = await PopularRestaurants.GetActiveCityIds();
+            ViewData["cities"] = JsonConvert.SerializeObject(cities.Where(x => x.Id == selectedCity || activeCityIds.Contains(x.Id)).Select(x => new { name = x.Name.Get(culture), id = x.Id, terms = "" }).OrderBy(x => x.name));
             ViewData["selectedCity"] = cities.First(x => x.Id == selectedCity);
 
             ViewData["bestDishes"] = (await _core.Dishes.GetBestDishes(selectedCity, 4)).ToList();
