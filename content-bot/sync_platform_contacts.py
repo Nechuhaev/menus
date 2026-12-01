@@ -99,7 +99,7 @@ def split_contacts(values):
     return phones, emails, sites
 
 
-ADDRESS_KEYS = ("address", "addressText", "fullAddress", "addressLine", "street")
+ADDRESS_KEYS = ("address", "addressText", "fullAddress", "addressLine", "street", "prediction", "formattedAddress")
 
 
 def find_address(obj, depth=0):
@@ -133,6 +133,12 @@ def find_point(obj, depth=0):
     if depth > 6:
         return None
     if isinstance(obj, dict):
+        # GeoJSON (ChoiceQR: address.location {"type": "Point", "coordinates": [довгота, широта]})
+        coords = obj.get("coordinates")
+        if isinstance(coords, list) and len(coords) == 2 and all(isinstance(c, (int, float)) for c in coords):
+            lon, lat = coords
+            if 44 <= lat <= 53 and 22 <= lon <= 41:
+                return lat, lon
         for la, lo in (("lat", "lng"), ("lat", "lon"), ("latitude", "longitude")):
             try:
                 lat, lon = float(obj[la]), float(obj[lo])
