@@ -400,6 +400,12 @@ def qr_place(url):
         street, house, city = reverse_address(point[0], point[1])
         if street:
             address = f"{street}, {house}" if house else street
+    if not city and address:  # без координат (expz): місто - перша частина адреси «Львів, вул. Шевченка, 27»
+        address = re.sub(r"^\s*(україна|ukraine|\d{5})\s*,\s*", "", address, flags=re.I)
+        first = re.sub(r"^(м\.|місто|г\.)\s*", "", address.split(",")[0].strip(), flags=re.I)
+        if first and not re.search(r"\d|вул|просп|пл\.|площ|бульв|пров|шосе|узвіз|набер|str|ave|road", first, re.I):
+            city = first
+            address = ", ".join(p.strip() for p in address.split(",")[1:]) or address
     return {"address": (address or "")[:500] or None, "city": city, "lat": str(point[0])[:32] if point[0] else None,
             "lon": str(point[1])[:32] if point[1] else None, "phone": (c.get("phone") or "")[:100] or None,
             "hours": json.dumps({"perDay": True, "data": c["hours"]}, ensure_ascii=False) if c.get("hours") else None,

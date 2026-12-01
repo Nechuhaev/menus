@@ -111,7 +111,7 @@
                         }
                         @if (!string.IsNullOrWhiteSpace(v.Phone) || !string.IsNullOrWhiteSpace(v.OpenHours) || !string.IsNullOrWhiteSpace(v.Cuisine))
                         {
-                            <div class="muted">@string.Join(" · ", new[] { v.Phone, v.OpenHours, v.Cuisine }.Where(x => !string.IsNullOrWhiteSpace(x)))</div>
+                            <div class="muted">@string.Join(" · ", new[] { v.Phone, Menus.Web.Helpers.OpenHoursHelper.Describe(v.OpenHours), v.Cuisine }.Where(x => !string.IsNullOrWhiteSpace(x)))</div>
                         }
                         @if (Uri.TryCreate(v.SourceUrl ?? "", UriKind.Absolute, out var sourceUri))
                         {
