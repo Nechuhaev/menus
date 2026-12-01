@@ -19,7 +19,9 @@
    координати - з OSM, якщо знайдеться. Адмін підтверджує їх у «Нових закладах»; --create записує посилання на меню
    в картку (RestaurantMenuLinks), і sync_restaurants.py бере страви, ціни й фото з QR-меню.
 
-Запуск:  python3 new_venues.py --dry-run          # знайти кандидатів і показати, нічого не писати
+Запуск:  python3 new_venues.py --menu-links --recheck  # адреса й місто всіх кандидатів з QR-меню заново (з координат;
+                                                        #   міста, якого в нас немає, створюється)
+         python3 new_venues.py --dry-run          # знайти кандидатів і показати, нічого не писати
          python3 new_venues.py --menu-links --dry-run  # кандидати з відхилених посилань на QR-меню
          python3 new_venues.py                    # записати нових кандидатів (раз на тиждень)
          python3 new_venues.py --create           # створити схвалені заклади (щоночі, перед sync_restaurants)
@@ -405,9 +407,43 @@ def qr_place(url):
 
 
 def our_city(city, city_ids):
-    """Id нашого міста за назвою з OSM («Київ», «Kyiv», «Киев»); None - не наше місто."""
+    """Id нашого міста за назвою з OSM («Київ», «Kyiv», «Киев»); None - такого міста в нас немає."""
     key = latin(city or "")
     return next((cid for cid, names in city_ids.items() if key and key in names), None)
+
+
+def ensure_city(db, city, city_ids, city_name, dry_run):
+    """Id міста; якщо в нас його немає - створюється (Cities: назва uk/ru/en з OSM, координати центру).
+    Адреса сторінок міста - англійська назва без апострофів («Khmel'nyts'kyi» -> «Khmelnytskyi»)."""
+    cid = our_city(city, city_ids)
+    if cid or not city:
+        return cid
+    r = requests.get("https://nominatim.openstreetmap.org/search", timeout=20, headers={"User-Agent": NOMINATIM_USER_AGENT},
+                     params={"q": f"{city}, Україна", "format": "jsonv2", "namedetails": 1, "limit": 3, "accept-language": "uk",
+                             "featuretype": "city"})
+    time.sleep(1.1)
+    hits = [h for h in (r.json() if r.status_code == 200 else []) if h.get("addresstype") in ("city", "town", "village", "municipality")]
+    if not hits:
+        print(f"  ! місто «{city}» не знайдено в OSM - не створено")
+        return None
+    h, nd = hits[0], hits[0].get("namedetails") or {}
+    uk = nd.get("name:uk") or nd.get("name") or city
+    ru = nd.get("name:ru") or uk
+    en = re.sub(r"[^A-Za-z-]+", "", (nd.get("name:en") or slugify(normalize_name(uk))).replace(" ", "-").replace("'", "").replace("’", ""))
+    en = en[:1].upper() + en[1:]
+    if not en or latin(uk) in {n for names in city_ids.values() for n in names}:
+        return our_city(uk, city_ids)
+    cid = str(uuid.uuid4())
+    print(f"  + нове місто: {uk} / {ru} / {en} (/{en.lower()}/...)")
+    city_ids[cid] = {latin(uk), latin(ru), latin(en), latin(city)} - {""}
+    city_name[cid] = uk
+    if not dry_run:
+        name = json.dumps({"Values": [{"Locale": "uk", "Value": uk}, {"Locale": "ru", "Value": ru}, {"Locale": "en", "Value": en}]},
+                          ensure_ascii=False)
+        db.cursor().execute("INSERT INTO Cities (Id, Name, Latitude, Longitude) VALUES (%s, %s, %s, %s)",
+                            (cid, name, str(h.get("lat") or "")[:32], str(h.get("lon") or "")[:32]))
+        db.commit()
+    return cid
 
 
 def from_menu_links(db, args):
@@ -456,11 +492,8 @@ def from_menu_links(db, args):
         # адреса, координати, телефон і години - спершу з самого QR-меню (його веде заклад), решту доповнює OSM
         qr = qr_place(p["Url"])
         if qr.get("city"):
-            cid = our_city(qr["city"], city_ids)
-            if not cid:
-                print(f"  - {name}: інше місто ({qr['city']}) - пропуск")
-                continue
-            p["CityId"] = cid  # місто з QR-меню, а не того закладу, для якого шукали посилання
+            # місто з QR-меню, а не того закладу, для якого шукали посилання; немає в нас - створюється
+            p["CityId"] = ensure_city(db, qr["city"], city_ids, city_name, args.dry_run) or p["CityId"]
         if qr.get("address"):
             address, lat, lon, phone, hours, website = (qr["address"], qr["lat"], qr["lon"], qr["phone"], qr["hours"], qr["website"])
         hits = [] if address and lat else [r for r in osm_search(name, city_name.get(p["CityId"]) or "")
@@ -487,24 +520,21 @@ def from_menu_links(db, args):
                            cuisine, p["Url"][:500], now, now))
             db.commit()
     # кандидати, додані раніше без адреси - адреса з QR-меню
+    # --recheck: усі кандидати з QR-меню (адреса й місто - заново з QR-меню); інакше - лише без адреси чи координат
     cur.execute("""SELECT Id, Name, SourceUrl, CONCAT(CityId, '') AS CityId FROM NewVenueCandidates
-                   WHERE OsmKey LIKE 'menu:%%' AND Status IN ('new', 'approved', 'suspect')
-                     AND (Address IS NULL OR Address = '' OR Lat IS NULL OR Lat = '')""")
+                   WHERE OsmKey LIKE 'menu:%%' AND Status IN ('new', 'approved', 'suspect')""" + ("" if args.recheck else """
+                     AND (Address IS NULL OR Address = '' OR Lat IS NULL OR Lat = '')"""))
     filled = other = 0
     for c in cur.fetchall():
         qr = qr_place(c["SourceUrl"])
         if qr.get("city"):
-            cid = our_city(qr["city"], city_ids)
-            if not cid:
+            cid = ensure_city(db, qr["city"], city_ids, city_name, args.dry_run)
+            if cid and cid != c["CityId"]:
                 other += 1
-                print(f"  - {c['Name']}: інше місто ({qr['city']}) - «Не додавати»")
+                print(f"  ~ {c['Name']}: місто {city_name.get(c['CityId'])} -> {city_name.get(cid)}")
                 if not args.dry_run:
-                    write.execute("""UPDATE NewVenueCandidates SET Status = 'rejected', Note = %s, UpdatedAt = UTC_TIMESTAMP()
-                                     WHERE Id = %s AND Status = 'new'""", (f"інше місто: {qr['city']}"[:255], c["Id"]))
+                    write.execute("UPDATE NewVenueCandidates SET CityId = %s, UpdatedAt = UTC_TIMESTAMP() WHERE Id = %s", (cid, c["Id"]))
                     db.commit()
-                continue
-            if cid != c["CityId"] and not args.dry_run:
-                write.execute("UPDATE NewVenueCandidates SET CityId = %s WHERE Id = %s", (cid, c["Id"]))
         if not qr.get("address"):
             continue
         filled += 1
@@ -516,7 +546,7 @@ def from_menu_links(db, args):
                           (qr["address"], qr["lat"], qr["lon"], qr["phone"], qr["hours"], qr["website"], c["Id"]))
             db.commit()
     print(f"\nкандидатів: {added}; меню не відкривається або без страв: {dead}; адресу з QR-меню отримали раніше додані: {filled}; "
-          f"з іншого міста («Не додавати»): {other}"
+          f"місто виправлено: {other}"
           + (" (dry-run: нічого не записано)" if args.dry_run else ". Перевірка: «Ресторани» -> «Нові заклади»"))
 
 
@@ -578,6 +608,7 @@ def main():
     ap.add_argument("--create", action="store_true", help="створити схвалені в адмінці заклади")
     ap.add_argument("--duplicates", action="store_true", help="позначити кандидатів, схожих на наявні заклади")
     ap.add_argument("--menu-links", action="store_true", help="кандидати з відхилених посилань на QR-меню («Звіти»)")
+    ap.add_argument("--recheck", action="store_true", help="з --menu-links: адреса й місто всіх кандидатів з QR-меню заново")
     ap.add_argument("--pages", type=int, default=2, help="сторінок по 1000 запитів на конкурента (кредити Serpstat)")
     ap.add_argument("--limit", type=int, default=150, help="не більше N найчастіших назв (0 - усі; ~1-5 с на назву)")
     args = ap.parse_args()
