@@ -232,7 +232,7 @@
       "date": "2026-12-14",
       "audience": "guests",
       "rubric": "Корпоратив",
-      "status": "approved",
+      "status": "published",
       "type": "carousel",
       "media": [
         "w3-14-1.jpg",
@@ -250,6 +250,10 @@
       "published_ids": {
         "facebook": "1946389772141887_1754688589681654",
         "instagram": "18364837399217458"
+      },
+      "permalinks": {
+        "facebook": "https://www.facebook.com/1946389772141887/posts/1754688589681654",
+        "instagram": "https://www.instagram.com/p/Dg7EXk9ldqX/"
       }
     },
     {
