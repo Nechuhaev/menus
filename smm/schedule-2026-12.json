@@ -269,7 +269,7 @@
       "date": "2026-12-15",
       "audience": "venues",
       "rubric": "Міфи (заклади)",
-      "status": "approved",
+      "status": "published",
       "type": "carousel",
       "media": [
         "w3-15-1.jpg",
@@ -287,6 +287,10 @@
       "published_ids": {
         "facebook": "1946389772141887_1755792132904633",
         "instagram": "18137031013801702"
+      },
+      "permalinks": {
+        "facebook": "https://www.facebook.com/1946389772141887/posts/1755792132904633",
+        "instagram": "https://www.instagram.com/p/Dg9pKUmoeW_/"
       }
     },
     {
