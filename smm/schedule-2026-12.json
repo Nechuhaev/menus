@@ -321,7 +321,7 @@
       "date": "2026-12-17",
       "audience": "venues",
       "rubric": "Як зробити (заклади)",
-      "status": "approved",
+      "status": "published",
       "type": "carousel",
       "media": [
         "w3-17-1.jpg",
@@ -339,6 +339,10 @@
       "published_ids": {
         "facebook": "1946389772141887_1757944339356079",
         "instagram": "18476299504184458"
+      },
+      "permalinks": {
+        "facebook": "https://www.facebook.com/1946389772141887/posts/1757944339356079",
+        "instagram": "https://www.instagram.com/p/DhCyyJ8lapj/"
       }
     },
     {
