@@ -349,7 +349,7 @@
       "date": "2026-12-18",
       "audience": "guests",
       "rubric": "Топ-5",
-      "status": "approved",
+      "status": "published",
       "type": "carousel",
       "media": [
         "w3-18-1.jpg",
@@ -367,6 +367,10 @@
       "published_ids": {
         "facebook": "1946389772141887_1758992025917977",
         "instagram": "17995865349109443"
+      },
+      "permalinks": {
+        "facebook": "https://www.facebook.com/1946389772141887/posts/1758992025917977",
+        "instagram": "https://www.instagram.com/p/DhFXjnoFTW3/"
       }
     },
     {
