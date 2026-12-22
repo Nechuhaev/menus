@@ -99,7 +99,7 @@
       "date": "2027-01-12",
       "audience": "guests",
       "rubric": "Скільки коштує",
-      "status": "draft",
+      "status": "approved",
       "type": "reel",
       "media": [
         "reel-2027-01-12.mp4"
@@ -117,7 +117,7 @@
       "date": "2027-01-13",
       "audience": "guests",
       "rubric": "Свята",
-      "status": "draft",
+      "status": "approved",
       "type": "carousel",
       "media": [
         "j2-13-1.jpg",
@@ -138,7 +138,7 @@
       "date": "2027-01-14",
       "audience": "venues",
       "rubric": "Як зробити (заклади)",
-      "status": "draft",
+      "status": "approved",
       "type": "carousel",
       "media": [
         "j2-14-1.jpg",
@@ -160,7 +160,7 @@
       "date": "2027-01-15",
       "audience": "guests",
       "rubric": "Що замовити в…",
-      "status": "draft",
+      "status": "approved",
       "type": "carousel",
       "media": [
         "j2-15-1.jpg",
@@ -181,7 +181,7 @@
       "date": "2027-01-16",
       "audience": "venues",
       "rubric": "Міфи (заклади)",
-      "status": "draft",
+      "status": "approved",
       "type": "carousel",
       "media": [
         "j2-16-1.jpg",
