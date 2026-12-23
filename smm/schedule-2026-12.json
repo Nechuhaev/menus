@@ -431,7 +431,7 @@
       "date": "2026-12-23",
       "audience": "guests",
       "rubric": "Сезонне",
-      "status": "approved",
+      "status": "published",
       "type": "carousel",
       "media": [
         "w4-23-1.jpg",
@@ -450,6 +450,10 @@
       "published_ids": {
         "facebook": "1946389772141887_1764353158715197",
         "instagram": "18123462137078268"
+      },
+      "permalinks": {
+        "facebook": "https://www.facebook.com/1946389772141887/posts/1764353158715197",
+        "instagram": "https://www.instagram.com/p/DhSPiZdG4Ef/"
       }
     },
     {
