@@ -272,7 +272,8 @@ def main():
                       (str(uuid.uuid4()), rid, WEBSITE, hours, empty, empty, cuisine, address,
                        str(store["lat"] or ""), str(store["lon"] or "")))
         write.execute("""INSERT INTO RestaurantSeo (Id, ItemId, Url, Header, Title, Description, Keywords, SearchTerms, SeoText, Tags)
-                         VALUES (%s, %s, %s, %s, %s, %s, '', '', '', '')""", (str(uuid.uuid4()), rid, slug, empty, empty, empty))
+                         VALUES (%s, %s, %s, %s, %s, %s, '', %s, '', '')""",
+                      (str(uuid.uuid4()), rid, slug, empty, empty, empty, f"McDonald's Макдональдз Макдональдс mcdonalds {slug}"))
         write.execute("""INSERT INTO RestaurantMenuLinks (RestaurantId, Url, UpdatedAt) VALUES (%s, %s, NOW())
                          ON DUPLICATE KEY UPDATE Url = VALUES(Url), UpdatedAt = NOW()""", (rid, MENU_LINK))
         write.execute("INSERT INTO McdStores (StoreId, RestaurantId, Address, SeenAt) VALUES (%s, %s, %s, NOW())",

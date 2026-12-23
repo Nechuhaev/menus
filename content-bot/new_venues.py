@@ -591,8 +591,8 @@ def create(db, args):
                     (str(uuid.uuid4()), rid, row["Website"] or "", row["OpenHours"] or "", empty, empty,
                      localizable(row["Cuisine"]), localizable(row["Address"]), row["Lat"], row["Lon"]))
         cur.execute("""INSERT INTO RestaurantSeo (Id, ItemId, Url, Header, Title, Description, Keywords, SearchTerms, SeoText, Tags)
-                       VALUES (%s, %s, %s, %s, %s, %s, '', '', '', '')""",
-                    (str(uuid.uuid4()), rid, slug, empty, empty, empty))
+                       VALUES (%s, %s, %s, %s, %s, %s, '', %s, '', '')""",
+                    (str(uuid.uuid4()), rid, slug, empty, empty, empty, f"{row['Name']} {slug}"[:1000]))
         if (row["OsmKey"] or "").startswith("menu:") and row["SourceUrl"]:
             # кандидат із QR-меню: посилання на меню - у картку, страви й ціни бере sync_restaurants.py
             cur.execute("""INSERT INTO RestaurantMenuLinks (RestaurantId, Url, UpdatedAt) VALUES (%s, %s, NOW())
