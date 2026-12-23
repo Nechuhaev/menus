@@ -48,7 +48,7 @@ def terms(all_names, url):
 
 
 def plain(text):
-    return re.sub(r"['’`ʼ]", "", (text or "").lower())
+    return " ".join(re.sub(r"['’`ʼ]", "", (text or "").lower()).split())
 
 
 def main():
@@ -62,7 +62,7 @@ def main():
     # --- заклади ---
     cur.execute("""SELECT CONCAT(s.Id, '') AS SeoId, r.Name, s.Url, s.SearchTerms, r.Status FROM Restaurants r
                    JOIN RestaurantSeo s ON s.ItemId = r.Id""")
-    empty, renamed, updates = 0, 0, []
+    empty, renamed, updates, renamed_names = 0, 0, [], []
     for row in cur.fetchall():
         current = (row["SearchTerms"] or "").strip()
         if not current:
@@ -70,11 +70,15 @@ def main():
             updates.append((terms(names(row["Name"]), row["Url"]), row["SeoId"]))
         elif not all(plain(n) in plain(current) for n in names(row["Name"])):
             renamed += 1
-            updates.append((current + " " + terms(names(row["Name"]), ""), row["SeoId"]))
+            renamed_names.append(f"{row['Name']} [{len(current)} симв.]")
+            # нова назва - на початок: довгі слова поле обрізає з кінця
+            updates.append((terms(names(row["Name"]), "") + " " + current, row["SeoId"]))
     cur.execute("SELECT COUNT(*) AS n FROM Restaurants r LEFT JOIN RestaurantSeo s ON s.ItemId = r.Id WHERE s.Id IS NULL AND r.Status = 0")
     no_seo = cur.fetchone()["n"]
     print(f"заклади: порожні пошукові слова - {empty}; назви немає в словах (перейменовані) - {renamed}; "
           f"активних без сторінки (RestaurantSeo) - {no_seo}")
+    if renamed_names:
+        print("  приклади: " + "; ".join(renamed_names[:8]))
     if args.apply and updates:
         for i in range(0, len(updates), BATCH):
             write.executemany("UPDATE RestaurantSeo SET SearchTerms = %s WHERE Id = %s", updates[i:i + BATCH])
@@ -88,8 +92,13 @@ def main():
                    WHERE s.Id IS NULL AND d.Status = 0""")
     dish_no_seo = cur.fetchone()["n"]
     print(f"страви: порожні пошукові слова - {len(rows)}; активних без сторінки (DishSeo) - {dish_no_seo}")
+    if rows:
+        print("  приклади: " + "; ".join(f"{r['Name'] or '(без назви)'} /{r['Url'] or ''}" for r in rows[:8]))
     if args.apply and rows:
-        updates = [(terms(names(r["Name"]), r["Url"]), r["SeoId"]) for r in rows]
+        updates = [(terms(names(r["Name"]), r["Url"]), r["SeoId"]) for r in rows if terms(names(r["Name"]), r["Url"])]
+        if len(updates) < len(rows):
+            print(f"  без назви й адреси (нема чим заповнити): {len(rows) - len(updates)} - " +
+                  ", ".join(r["SeoId"] for r in rows if not terms(names(r["Name"]), r["Url"]))[:500])
         for i in range(0, len(updates), BATCH):
             write.executemany("UPDATE DishSeo SET SearchTerms = %s WHERE Id = %s", updates[i:i + BATCH])
             db.commit()
