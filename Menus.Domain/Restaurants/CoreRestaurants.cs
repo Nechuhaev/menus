@@ -354,14 +354,20 @@ namespace Menus.Domain.Restaurants
             if (string.IsNullOrWhiteSpace(search)) return new List<IRestaurantSeo>();
 
             search = search.Replace("\"", "");
-            search = search.Replace("'", "");
+            search = search.Replace("'", "").Replace("’", "").Replace("`", "").Trim();
+            if (search.Length == 0) return new List<IRestaurantSeo>();
 
             var parameters = new Dictionary<string, object> {
                 { "@search", $"%{search}%" },
+                { "@slug", $"%{System.Text.RegularExpressions.Regex.Replace(search.ToLowerInvariant(), @"\s+", "-")}%" },
                 { "@city", city }
             };
 
-            var resultRestaurants = await _db.RestaurantSeo.FromSql($"SELECT s.* FROM RestaurantSeo s INNER JOIN Restaurants r ON s.ItemId = r.Id WHERE s.SearchTerms LIKE @search AND r.City = @city LIMIT 10", parameters, false);
+            // SearchTerms заповнюють не всі (заклади, створені content-bot, - з порожнім), тому ще назва закладу
+            // без апострофів («McDonald's» = «mcdonalds») і адреса сторінки («mcdonalds-khreshchatyk-19»)
+            var resultRestaurants = await _db.RestaurantSeo.FromSql(@"SELECT s.* FROM RestaurantSeo s INNER JOIN Restaurants r ON s.ItemId = r.Id
+                WHERE (s.SearchTerms LIKE @search OR REPLACE(REPLACE(r.Name, CHAR(39), ''), '’', '') LIKE @search OR s.Url LIKE @slug)
+                  AND r.City = @city LIMIT 10", parameters, false);
 
             return resultRestaurants;
         }
