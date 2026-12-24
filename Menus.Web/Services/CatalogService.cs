@@ -46,7 +46,10 @@ namespace Menus.Web.Services
             (culture == "en" ? DistrictEn : culture == "ru" ? DistrictRu : DistrictUk) ?? DistrictUk ?? DistrictEn;
         public string Localized(string json, string culture) =>
             string.IsNullOrWhiteSpace(json) ? "" : Menus.Web.Models.LocalizableString.FromJson(json).Get(culture, true);
-        public string Photo => Menus.Web.Helpers.JsonList.Parse(Photos).FirstOrDefault();
+        // фото закладу; немає - фото страви з найбільшою кількістю оцінок (мережі на кшталт McDonald's без фото залу)
+        public string Photo => Menus.Web.Helpers.JsonList.Parse(Photos).FirstOrDefault() ?? DishPhoto;
+        public string DishPhoto { get; set; }
+        public int DishPhotoRatings { get; set; } = -1;
         // популярність: покази сторінки в Google за 28 днів + оцінки страв + повнота меню
         public double Popularity => Impressions + Ratings * 20 + Math.Min(Dishes, 100);
     }
@@ -57,6 +60,7 @@ namespace Menus.Web.Services
         public decimal Price { get; set; }
         public bool Multiple { get; set; }
         public int RatingsCount { get; set; }
+        public string PhotoLink { get; set; }
     }
 
     public class CatalogPageSettings
@@ -386,13 +390,22 @@ namespace Menus.Web.Services
                 // ціни страв (без «за 100 г»), кількість страв і оцінок
                 var prices = new Dictionary<string, List<decimal>>();
                 foreach (var d in await _connection.QueryAsync<DishPriceRow>(@"
-                    SELECT CONCAT(d.RestaurantId, '') AS RestaurantId, d.Price, d.IsPriceMultiple AS Multiple, d.RatingsCount
+                    SELECT CONCAT(d.RestaurantId, '') AS RestaurantId, d.Price, d.IsPriceMultiple AS Multiple, d.RatingsCount, d.PhotoLink
                     FROM Dishes d JOIN Restaurants r ON r.Id = d.RestaurantId
                     WHERE d.Status = 0 AND r.Status = 0", commandTimeout: 120))
                 {
                     if (!venues.TryGetValue(d.RestaurantId, out var v)) continue;
                     v.Dishes++;
                     v.Ratings += d.RatingsCount;
+                    if (d.RatingsCount > v.DishPhotoRatings && !string.IsNullOrWhiteSpace(d.PhotoLink) && d.PhotoLink.Trim() != "[]")
+                    {
+                        var photo = Menus.Web.Helpers.JsonList.Parse(d.PhotoLink).FirstOrDefault() ?? d.PhotoLink.Trim();
+                        if (System.Text.RegularExpressions.Regex.IsMatch(photo, "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-"))
+                        {
+                            v.DishPhoto = photo;
+                            v.DishPhotoRatings = d.RatingsCount;
+                        }
+                    }
                     if (d.Price > 0 && !d.Multiple)
                     {
                         if (!prices.TryGetValue(d.RestaurantId, out var list)) prices[d.RestaurantId] = list = new List<decimal>();
