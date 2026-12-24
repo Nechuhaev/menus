@@ -123,7 +123,10 @@
                 @await Html.PartialAsync("_LanguagesDropdown")
             }
 
-            @await Html.PartialAsync("_IframeMenuLink")
+            @if (!UserService.IsMobileUser(Context.Request))
+            {
+                @await Html.PartialAsync("_IframeMenuLink")
+            }
 
         </div>
 

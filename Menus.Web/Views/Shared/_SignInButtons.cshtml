@@ -105,6 +105,11 @@
                         <a asp-route-culture="@culture" asp-area="" asp-controller="Account" asp-action="Logout">@Localizer["Exit"]</a>
                     </div>
 
+                    @* на телефоні кнопка «Меню для сайту» - тут, а не в шапці (шапка не вміщалась) *@
+                    <div class="user-controls-route">
+                        <a href="/@culture/iframe-menu">@(culture == "ru" ? "Меню для сайта" : culture == "en" ? "Menu for website" : "Меню для сайту")</a>
+                    </div>
+
                     @await Html.PartialAsync("_LanguagesForm")
 
                 </div>
@@ -147,6 +152,11 @@ else
                         <div class="user-controls-route extra">
                             <a asp-route-culture="@culture" asp-area="" asp-controller="Home" asp-action="RatingRecommendations">@Localizer["Recomendations"]</a>
                         </div>*@
+
+                    @* на телефоні кнопка «Меню для сайту» - тут, а не в шапці (шапка не вміщалась) *@
+                    <div class="user-controls-route">
+                        <a href="/@culture/iframe-menu">@(culture == "ru" ? "Меню для сайта" : culture == "en" ? "Menu for website" : "Меню для сайту")</a>
+                    </div>
 
                     @await Html.PartialAsync("_LanguagesForm")
 
