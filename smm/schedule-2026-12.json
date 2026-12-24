@@ -460,7 +460,7 @@
       "date": "2026-12-24",
       "audience": "venues",
       "rubric": "Меню для сайту (заклади)",
-      "status": "approved",
+      "status": "published",
       "type": "carousel",
       "media": [
         "w4-24-1.jpg",
@@ -476,6 +476,10 @@
       "published_ids": {
         "facebook": "1946389772141887_1765477315269448",
         "instagram": "18105792653654185"
+      },
+      "permalinks": {
+        "facebook": "https://www.facebook.com/1946389772141887/posts/1765477315269448",
+        "instagram": "https://www.instagram.com/p/DhU0ScQFTmo/"
       }
     },
     {
