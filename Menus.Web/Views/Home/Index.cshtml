@@ -347,6 +347,32 @@
                 </div>
             }
 
+            @* «Мережі закладів»: сторінки мереж каталогу (/restaurants/merezha/{slug}) *@
+            @{
+                var chains = ViewData["chains"] as List<(string Slug, string Name, int Venues)> ?? new List<(string Slug, string Name, int Venues)>();
+                var chainsTitle = culture == "ru" ? "Сети заведений" : culture == "en" ? "Restaurant chains" : "Мережі закладів";
+            }
+            @if (chains.Any())
+            {
+                <style>
+                    .home-chains { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 30px; }
+                    .home-chains a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid #e3e3e3;
+                                     border-radius: 20px; background: #fff; color: #222; text-decoration: none; font-size: 15px; max-width: 100%; }
+                    .home-chains a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                    .home-chains a:hover { border-color: #ffb80e; }
+                    .home-chains small { color: #777; margin-left: 6px; flex: 0 0 auto; }
+                </style>
+                <div class="title_section">
+                    <h2>@chainsTitle</h2>
+                </div>
+                <div class="home-chains">
+                    @foreach (var chain in chains)
+                    {
+                        <a href="/@culture/@ViewData["selectedCityName"]/restaurants/merezha/@chain.Slug"><span>@chain.Name</span><small>@chain.Venues</small></a>
+                    }
+                </div>
+            }
+
             @if (featuredRestaurants.Any())
             {
                 <div class="title_section">

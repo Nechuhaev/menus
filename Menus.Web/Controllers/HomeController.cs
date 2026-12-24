@@ -152,6 +152,8 @@ namespace Menus.Web.Controllers
             ViewData["selectedCity"] = cities.First(x => x.Id == selectedCity);
 
             ViewData["bestDishes"] = (await _core.Dishes.GetBestDishes(selectedCity, 4)).ToList();
+            // мережі міста зі сторінками каталогу (лише готовий кеш каталогу - головна не чекає бази)
+            ViewData["chains"] = (await Catalog.CachedOnly().PublishedChains(selectedCity)).Take(16).ToList();
 
             return View();
         }
