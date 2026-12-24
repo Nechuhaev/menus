@@ -37,6 +37,7 @@ import difflib
 import json
 import re
 import time
+import unicodedata
 import uuid
 from collections import defaultdict
 from datetime import datetime
@@ -556,6 +557,9 @@ def from_menu_links(db, args):
           + (" (dry-run: нічого не записано)" if args.dry_run else ". Перевірка: «Ресторани» -> «Нові заклади»"))
 
 
+NON_BMP = re.compile(r"[\U00010000-\U0010FFFF]")
+
+
 def localizable(value):
     return json.dumps({"Values": [{"Locale": "uk", "Value": value}]}, ensure_ascii=False) if value else json.dumps({"Values": []})
 
@@ -573,7 +577,10 @@ def create(db, args):
     empty = json.dumps({"Values": []})
     for row in rows:
         rid = str(uuid.uuid4())
-        base = slugify(normalize_name(row["Name"])).strip("-") or "zaklad"
+        # емодзі та інші 4-байтові символи - поза кодуванням таблиць (utf8): прибираються з тексту
+        row = {k: (re.sub(r"\s{2,}", " ", NON_BMP.sub("", v)).strip() if isinstance(v, str) else v) for k, v in row.items()}
+        base = unicodedata.normalize("NFKD", slugify(normalize_name(row["Name"])))
+        base = re.sub(r"[^a-z0-9-]+", "-", base.encode("ascii", "ignore").decode().lower()).strip("-") or "zaklad"
         slug = base
         for candidate in (base, f"{base}-{city_slug.get(row['CityId'], '')}".strip("-"), f"{base}-{rid[:4]}"):
             cur.execute("SELECT 1 FROM RestaurantSeo WHERE Url = %s", (candidate,))
