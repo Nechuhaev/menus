@@ -239,12 +239,19 @@ def gap_keywords(limit_pages):
 
 
 def osm_search(name, city_name):
-    resp = requests.get("https://nominatim.openstreetmap.org/search", params={
-        "q": f"{name}, {city_name}", "countrycodes": "ua", "format": "jsonv2", "addressdetails": 1,
-        "extratags": 1, "namedetails": 1, "limit": 5, "accept-language": "uk"},
-        headers={"User-Agent": NOMINATIM_USER_AGENT}, timeout=20)
-    time.sleep(1.1)  # правила Nominatim: не частіше 1 запиту на секунду
-    return resp.json() if resp.status_code == 200 else []
+    """Пошук закладу в OSM (Nominatim). Сервіс не відповів - ще одна спроба, далі порожньо (запуск не падає)."""
+    for attempt in range(2):
+        try:
+            resp = requests.get("https://nominatim.openstreetmap.org/search", params={
+                "q": f"{name}, {city_name}", "countrycodes": "ua", "format": "jsonv2", "addressdetails": 1,
+                "extratags": 1, "namedetails": 1, "limit": 5, "accept-language": "uk"},
+                headers={"User-Agent": NOMINATIM_USER_AGENT}, timeout=30)
+            time.sleep(1.1)  # правила Nominatim: не частіше 1 запиту на секунду
+            return resp.json() if resp.status_code == 200 else []
+        except (requests.RequestException, ValueError) as e:
+            print(f"  ! OSM не відповів ({name}): {type(e).__name__}" + ("; ще раз" if attempt == 0 else "; пропускаю"))
+            time.sleep(5)
+    return []
 
 
 def address_of(r):
@@ -425,11 +432,16 @@ def ensure_city(db, city, city_ids, city_name, dry_run):
     cid = our_city(city, city_ids)
     if cid or not city:
         return cid
-    r = requests.get("https://nominatim.openstreetmap.org/search", timeout=20, headers={"User-Agent": NOMINATIM_USER_AGENT},
-                     params={"q": f"{city}, Україна", "format": "jsonv2", "namedetails": 1, "limit": 3, "accept-language": "uk",
-                             "featuretype": "city"})
+    try:
+        r = requests.get("https://nominatim.openstreetmap.org/search", timeout=30, headers={"User-Agent": NOMINATIM_USER_AGENT},
+                         params={"q": f"{city}, Україна", "format": "jsonv2", "namedetails": 1, "limit": 3, "accept-language": "uk",
+                                 "featuretype": "city"})
+        found = r.json() if r.status_code == 200 else []
+    except (requests.RequestException, ValueError) as e:
+        print(f"  ! OSM не відповів (місто {city}): {type(e).__name__} - місто не змінено, наступного запуску ще раз")
+        found = []
     time.sleep(1.1)
-    hits = [h for h in (r.json() if r.status_code == 200 else []) if h.get("addresstype") in ("city", "town", "village", "municipality")]
+    hits = [h for h in found if h.get("addresstype") in ("city", "town", "village", "municipality")]
     if not hits:
         print(f"  ! місто «{city}» не знайдено в OSM - не створено")
         return None
