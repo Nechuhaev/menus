@@ -14,6 +14,7 @@ Search Console дораховує останні 2-3 дні, тож щоразу
 """
 import re
 import time
+import unicodedata
 import argparse
 import os
 from datetime import date, timedelta
@@ -108,16 +109,24 @@ def ga_days(days):
             return rows
 
 
+def collation_key(text):
+    """Рядок так, як його бачить utf8_general_ci: без регістру, наголосів і пробілів у кінці."""
+    text = unicodedata.normalize("NFKD", text or "")
+    return "".join(c for c in text if not unicodedata.combining(c)).casefold().rstrip()
+
+
 def save(db, table, columns, rows, first_day):
     cur = db.cursor()
     cur.execute(f"DELETE FROM {table} WHERE Day >= %s", (first_day,))
     placeholders = ", ".join(["%s"] * len(columns))
     # той самий шлях кілька разів (параметри адреси відрізано) - сумуємо
-    merged = {}
+    # ключ - як його порівнює база (без регістру й наголосів: «Jägermeister» = «jagermeister»), інакше Duplicate entry
+    merged, original = {}, {}
     for row in rows:
-        key = row[:2]
+        key = (str(row[0]), collation_key(row[1]))
+        original.setdefault(key, row[:2])
         merged[key] = tuple(a + b for a, b in zip(merged[key], row[2:])) if key in merged and table == "GaPageDays" else row[2:]
-    data = [k + v for k, v in merged.items()]
+    data = [original[k] + v for k, v in merged.items()]
     for i in range(0, len(data), 5000):
         cur.executemany(f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})", data[i:i + 5000])
     db.commit()
