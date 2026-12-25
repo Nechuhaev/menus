@@ -486,7 +486,7 @@
       "date": "2026-12-25",
       "audience": "guests",
       "rubric": "Свята",
-      "status": "approved",
+      "status": "published",
       "type": "image",
       "media": [
         "w4-25.jpg"
@@ -500,6 +500,10 @@
       "published_ids": {
         "facebook": "1946389772141887_1766741668476346",
         "instagram": "18104592767398935"
+      },
+      "permalinks": {
+        "facebook": "https://www.facebook.com/1946389772141887/posts/1766741668476346",
+        "instagram": "https://www.instagram.com/p/DhXZEckleAM/"
       }
     },
     {
